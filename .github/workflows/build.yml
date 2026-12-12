@@ -17,17 +17,33 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract ZIP
+      - name: Extract project
         run: |
           if [ -f TuTorClient.zip ]; then
             unzip -o TuTorClient.zip -d .
           fi
 
-      - name: Find project
+      - name: Locate Gradle project
+        id: project
         run: |
-          find . -name gradlew -type f
+          GRADLEW=$(find . -type f -name gradlew | head -n 1)
 
-      - name: Setup Java
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: gradlew not found!"
+            find . -maxdepth 3 -type f
+            exit 1
+          fi
+
+          DIR=$(dirname "$GRADLEW")
+          DIR=${DIR#./}
+
+          if [ "$DIR" = "." ]; then
+            DIR=""
+          fi
+
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Java 21
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -35,15 +51,7 @@ jobs:
 
       - name: Build
         run: |
-          if [ -f TuTorClient/gradlew ]; then
-            cd TuTorClient
-          elif [ -f gradlew ]; then
-            :
-          else
-            echo "Gradle wrapper not found"
-            exit 1
-          fi
-
+          cd "${{ steps.project.outputs.dir }}"
           chmod +x gradlew
           ./gradlew build --no-daemon
 
